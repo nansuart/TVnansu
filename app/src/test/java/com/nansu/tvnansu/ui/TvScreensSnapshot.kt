@@ -198,7 +198,7 @@ class TvScreensSnapshot {
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         shot("07_canales_hueco_mas")
-        key(KeyEvent.KEYCODE_DPAD_CENTER, 2_000)
+        key(KeyEvent.KEYCODE_DPAD_CENTER, 4_000)
         shot("08_selector_de_canales")
 
         key(KeyEvent.KEYCODE_DPAD_RIGHT)

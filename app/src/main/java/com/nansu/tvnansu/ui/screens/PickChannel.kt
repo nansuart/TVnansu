@@ -113,10 +113,17 @@ fun PickChannelScreen() {
     }
     val firstChannel = remember { FocusRequester() }
     var initialDone by rememberSaveable { mutableStateOf(false) }
+    // Focus starts on the first channel; the grid may need a moment to be composed.
+    var gridHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(channels) {
         if (initialDone || channels.isNullOrEmpty()) return@LaunchedEffect
-        delay(150)
-        runCatching { firstChannel.requestFocus() }
+        delay(100)
+        for (attempt in 0 until 15) {
+            runCatching { firstChannel.requestFocus() }
+            delay(120)
+            if (gridHasFocus) break
+            delay(150)
+        }
         initialDone = true
     }
 
@@ -168,7 +175,10 @@ fun PickChannelScreen() {
                         list.isEmpty() -> EmptyState(title = "Esta lista no tiene canales")
                         else -> LazyVerticalGrid(
                             columns = GridCells.Fixed(4),
-                            modifier = Modifier.fillMaxSize().focusRestorer(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onFocusChanged { gridHasFocus = it.hasFocus }
+                                .focusRestorer(),
                             contentPadding = PaddingValues(top = 10.dp, bottom = 40.dp, start = 10.dp, end = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
