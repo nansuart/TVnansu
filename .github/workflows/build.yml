@@ -77,6 +77,16 @@ jobs:
           SNAPSHOTS: "1"
         run: gradle :app:testReleaseUnitTest --tests 'com.nansu.tvnansu.ui.TvScreensSnapshot' --rerun --no-daemon
 
+      - name: Adjuntar capturas a la versión
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -d app/build/snapshots || exit 0
+          (cd app/build/snapshots && zip -q -r ../../../capturas-tv.zip .)
+          gh release upload v0.1.${{ github.run_number }} capturas-tv.zip --clobber
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
