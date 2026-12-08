@@ -28,8 +28,19 @@ jobs:
         with:
           gradle-version: 8.14.3
 
+      # Robolectric downloads Android's runtime from Maven Central; keeping it between
+      # runs avoids failing a release when that download hiccups.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-runtime-4.14.1-sdk34
+
       - name: Pruebas (migración y nombres)
-        run: gradle :app:testReleaseUnitTest --stacktrace --no-daemon
+        run: |
+          gradle :app:testReleaseUnitTest --stacktrace --no-daemon || {
+            echo "Reintento tras un fallo (a veces es la descarga de Robolectric)"; sleep 30
+            gradle :app:testReleaseUnitTest --rerun --stacktrace --no-daemon
+          }
 
       - name: Verificar que las pruebas se ejecutaron
         run: |
