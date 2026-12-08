@@ -158,9 +158,10 @@ body.kbd .lnk:focus, body.kbd .topnav .iconbtn:focus { background: #fff; color: 
 /* ------------------------------------------------------------ ambient backdrop */
 .withamb > .scroll { z-index: 1; }
 .ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--bg); }
-.ambient .amb { position: absolute; inset: -80px; transition: opacity .9s; }
+/* Drawn at an eighth of the size and scaled up: the same soft wash for a fraction of the blur work. */
+.ambient .amb { position: absolute; left: -2%; top: -2%; width: 13%; height: 13%; transform: scale(8); transform-origin: 0 0; transition: opacity .9s; }
 .ambient .amb.out { opacity: 0; }
-.ambient .amb img { width: 100%; height: 100%; object-fit: cover; filter: blur(60px) saturate(1.3); opacity: .5; }
+.ambient .amb img { width: 100%; height: 100%; object-fit: cover; filter: blur(7px) saturate(1.3); opacity: .5; }
 .ambient::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 13, .25), rgba(10, 10, 13, .7) 55%, var(--bg)); }
 
 /* ------------------------------------------------------------ hero carousel (Inicio) */

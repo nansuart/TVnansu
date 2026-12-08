@@ -141,21 +141,27 @@ function slidesForHome() {
  */
 function ambient() {
   const el = h('div.ambient', { 'aria-hidden': 'true' });
-  let cur = null, url = '';
+  let cur = null, url = '', t = null;
+  function show(next) {
+    if (next !== url) return;
+    const layer = h('div.amb.out', null, coverImg(next, 'bg'));
+    el.append(layer);
+    requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove('out')));
+    const old = cur;
+    cur = layer;
+    if (old) {
+      old.classList.add('out');
+      setTimeout(() => old.remove(), 900);
+    }
+  }
   return {
     el,
+    // Waits a moment, so running along a row doesn't swap the picture on every card.
     set(next) {
       if (!next || next === url) return;
       url = next;
-      const layer = h('div.amb.out', null, coverImg(next, 'bg'));
-      el.append(layer);
-      requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove('out')));
-      const old = cur;
-      cur = layer;
-      if (old) {
-        old.classList.add('out');
-        setTimeout(() => old.remove(), 900);
-      }
+      clearTimeout(t);
+      t = setTimeout(() => show(next), cur ? 260 : 0);
     },
   };
 }
@@ -475,7 +481,8 @@ function channelSection(ctx, scroller) {
     more();
   }
   function more() {
-    const end = Math.min(list.length, count0 + (view === 'guide' ? 40 : 60));
+    // A short first batch keeps opening Canales quick; the rest loads on the way down.
+    const end = Math.min(list.length, count0 + (count0 === 0 ? 12 : view === 'guide' ? 40 : 60));
     const frag = document.createDocumentFragment();
     for (; count0 < end; count0++) frag.append(view === 'guide' ? guideRow(list, count0) : chRow(list, count0));
     (view === 'guide' && gBody ? gBody : grid).append(frag);
