@@ -96,6 +96,7 @@ kotlin {
 
 // The walk-through test prints what it sees (focus, screens) to the CI log.
 tasks.withType<Test>().configureEach {
+    maxHeapSize = "3g"
     testLogging {
         showStandardStreams = System.getenv("SNAPSHOTS") == "1"
     }

@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -47,7 +46,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
@@ -131,43 +129,33 @@ fun MainScreen() {
     // Live previews stop while the bar has focus.
     LaunchedEffect(barHasFocus) { LivePreviewHub.paused.value = barHasFocus }
 
-    // Puts focus inside the section. Asking the content group first restores the last
-    // card used there; when the group can't take it (nothing composed yet, or nothing
-    // saved), focus goes to the current tab and moves down from it, like the remote would.
+    // Puts focus inside the section (the content group restores the last card used
+    // there). Right after opening a section its cards may not be composed yet, so it
+    // tries again for a moment; if the section stays empty, focus waits on its tab.
     var contentHasFocus by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    suspend fun focusContent(): Boolean {
-        val req = runCatching { contentRequester.requestFocus() }
-        delay(80)
-        android.util.Log.d("NansuFocus", "group request ${req.exceptionOrNull()?.message ?: "ok"} -> content=$contentHasFocus bar=$barHasFocus")
-        if (contentHasFocus) return true
-        runCatching { tabRequesters[tabIndex].requestFocus() }
-        delay(40)
-        val moved = focusManager.moveFocus(FocusDirection.Down)
-        delay(80)
-        android.util.Log.d("NansuFocus", "moveDown=$moved -> content=$contentHasFocus bar=$barHasFocus")
-        return contentHasFocus
+    suspend fun focusContent(attempts: Int): Boolean {
+        repeat(attempts) {
+            runCatching { contentRequester.requestFocus() }
+            delay(120)
+            if (contentHasFocus) return true
+            delay(200)
+        }
+        return false
     }
 
     // First launch: start inside Home's content, waiting for it to load if needed.
     LaunchedEffect(Unit) {
         if (!initialFocusDone) {
             delay(250)
-            for (attempt in 0 until 12) {
-                if (focusContent()) break
-                delay(300)
-            }
+            if (!focusContent(15)) runCatching { tabRequesters[tabIndex].requestFocus() }
             initialFocusDone = true
         }
     }
 
     LaunchedEffect(pendingContentFocus) {
         if (pendingContentFocus == 0) return@LaunchedEffect
-        delay(200)
-        for (attempt in 0 until 6) {
-            if (focusContent()) break
-            delay(250)
-        }
+        delay(150)
+        if (!focusContent(8) && !barHasFocus) runCatching { tabRequesters[tabIndex].requestFocus() }
     }
 
     fun selectTab(t: MainTab) {

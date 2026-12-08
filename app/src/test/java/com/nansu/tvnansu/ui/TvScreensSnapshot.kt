@@ -174,7 +174,7 @@ class TvScreensSnapshot {
                 TVnansuTheme { AppRoot() }
             }
         }
-        settle(4_000)
+        settle(8_000)
         shot("01_inicio")
 
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 900)
@@ -194,7 +194,7 @@ class TvScreensSnapshot {
         shot("06_canales")
 
         // Into Canales, along Mis canales to the first empty place, OK: the picker.
-        key(KeyEvent.KEYCODE_DPAD_DOWN, 700)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, 2_000)
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         shot("07_canales_hueco_mas")
