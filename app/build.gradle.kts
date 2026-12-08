@@ -94,6 +94,13 @@ kotlin {
     }
 }
 
+// The walk-through test prints what it sees (focus, screens) to the CI log.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        showStandardStreams = System.getenv("SNAPSHOTS") == "1"
+    }
+}
+
 ksp {
     arg("room.generateKotlin", "true")
 }

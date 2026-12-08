@@ -137,13 +137,15 @@ fun MainScreen() {
     var contentHasFocus by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     suspend fun focusContent(): Boolean {
-        runCatching { contentRequester.requestFocus() }
+        val req = runCatching { contentRequester.requestFocus() }
         delay(80)
+        android.util.Log.d("NansuFocus", "group request ${req.exceptionOrNull()?.message ?: "ok"} -> content=$contentHasFocus bar=$barHasFocus")
         if (contentHasFocus) return true
         runCatching { tabRequesters[tabIndex].requestFocus() }
         delay(40)
-        focusManager.moveFocus(FocusDirection.Down)
+        val moved = focusManager.moveFocus(FocusDirection.Down)
         delay(80)
+        android.util.Log.d("NansuFocus", "moveDown=$moved -> content=$contentHasFocus bar=$barHasFocus")
         return contentHasFocus
     }
 

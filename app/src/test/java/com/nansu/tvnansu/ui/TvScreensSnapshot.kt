@@ -157,6 +157,7 @@ class TvScreensSnapshot {
 
     private fun shot(name: String) {
         val view = activity.window.decorView
+        println("SNAP $name focus=${activity.currentFocus?.javaClass?.simpleName} hasWindowFocus=${view.hasWindowFocus()} touchMode=${view.isInTouchMode}")
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bmp))
         FileOutputStream(File(out, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -164,6 +165,7 @@ class TvScreensSnapshot {
 
     @Test
     fun walkThroughTheApp() {
+        org.robolectric.shadows.ShadowLog.stream = System.out
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val repo = seed(ctx)
         activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
