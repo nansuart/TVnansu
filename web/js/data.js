@@ -913,10 +913,10 @@ export function suggestedChannels(limit = 30) {
 // ------------------------------------------------------------------ rows of Inicio and En vivo (order and visibility)
 
 export const HOME_ROWS = [
-  ['mine', 'Mis canales'], ['continue', 'Seguir viendo'], ['recent', 'Últimos canales'], ['movies', 'Películas recomendadas'],
-  ['sports', 'Deportes y eventos en directo'], ['series', 'Series recomendadas'], ['news', 'Noticias en directo'], ['mylist', 'Mi lista'],
+  ['mine', 'Mis canales'], ['continue', 'Seguir viendo'], ['movies', 'Películas recomendadas'],
+  ['series', 'Series recomendadas'], ['mylist', 'Mi lista'],
 ];
-export const LIVE_ROWS = [['events', 'Más deportes y eventos ahora'], ['recent', 'Últimos canales'], ['suggest', 'Te puede gustar']];
+export const LIVE_ROWS = [['events', 'En directo ahora'], ['recent', 'Últimos canales'], ['suggest', 'Te puede gustar']];
 
 /**
  * Rows of a screen in the order they are drawn, with hidden ones at their place:

@@ -170,7 +170,7 @@ onKey((e) => {
 
 const TABS = [
   ['home', 'Inicio'],
-  ['live', 'En vivo'],
+  ['live', 'Canales'],
   ['movies', 'Películas'],
   ['series', 'Series'],
 ];
@@ -239,7 +239,9 @@ function topBar() {
   const gear = h('button.iconbtn.f', { tabIndex: -1, type: 'button', title: 'Ajustes', 'aria-label': 'Ajustes', dataset: { tab: 'settings' }, html: ICONS.settings });
   gear.addEventListener('click', () => goTab('settings'));
   shell.links.push(gear);
-  bar.append(brand, links, h('div.grow'), statusEl, search, gear, clockEl);
+  // Logo on the left, the sections in a centred glass pill, status and clock on the right.
+  const pill = h('div.navpill', null, links, h('i.navsep'), search, gear);
+  bar.append(brand, pill, h('div.navr', null, statusEl, clockEl));
   const tick = () => { clockEl.textContent = fmt.clock(Date.now()); };
   tick();
   clearInterval(shell.clockTimer);

@@ -1,4 +1,4 @@
-// Screens: Inicio, En vivo, Películas, Series, Buscar, Ajustes, plus the pages
+// Screens: Inicio, Canales, Películas, Series, Buscar, Ajustes, plus the pages
 // they open (movie, series, full category).
 import { h, fmt, toast, cleanTitle, metaLine, debounce, put } from './util.js';
 import { focus } from './nav.js';
@@ -134,156 +134,152 @@ function slidesForHome() {
   });
 }
 
-function slideKey(s) {
-  return s.kind === 'live' ? 'e' + s.event.channel.id : s.kind[0] + s.item.id;
-}
 
-/** Big featured block: a live channel playing, or a movie/series with its artwork. */
-function featuredBox(ctx, slides, { onOpen }) {
-  const box = h('div.box.hero', { dataset: { top: '' } });
-  const stage = h('div.stage');
-  const eyebrow = h('div');
-  const title = h('div.title.clamp2');
-  const meta = h('div.meta.clamp1');
-  const desc = h('div.desc.clamp2');
-  const openBtn = button('', () => onOpen(current()), { primary: true, icon: 'play' });
-  const favWrap = h('span.favwrap');
-  const btns = h('div.btns', { dataset: { group: 'featbtns' } }, openBtn, favWrap);
-  let ctl = h('div');
-  box.append(stage, h('div.grad-l'), h('div.grad-b'), h('div.info', null, eyebrow, title, meta, desc, btns), ctl);
-  stage.addEventListener('click', () => onOpen(current()));
-  let index = 0, pinned = null, layer = null, preview = null;
-  const current = () => pinned || slides[index % Math.max(1, slides.length)];
-  const rot = rotator(ctx, box, slides.length, (i) => (slides[i]?.kind === 'live' ? 20000 : 8000), () => move(1));
-
-  function move(d) {
-    if (!slides.length) return;
-    if (pinned && api.onUnpin) api.onUnpin();
-    pinned = null;
-    index = (index + d + slides.length) % slides.length;
-    show();
-  }
-  function show() {
-    const s = current();
-    if (!s) return;
-    const old = layer;
-    if (preview) preview.stop();
-    preview = null;
-    favWrap.replaceChildren();
-    if (s.kind === 'live') {
-      const ev = s.event;
-      layer = h('div.layer.out', { style: { background: `linear-gradient(135deg, #17171c, ${TINT[ev.label] || '#2e2e38'})` } });
-      preview = livePreview(ev.channel);
-      layer.append(preview.el);
-      eyebrow.replaceChildren(h('span.livechip', null, h('i.dot'), 'EN DIRECTO · ' + ev.label));
-      title.textContent = ev.title;
-      meta.textContent = eventSubtitle(ev);
-      desc.textContent = D.nowNext(ev.channel)?.now?.d || '';
-      openBtn.lastChild.textContent = 'Ver en directo';
-    } else {
-      const it = s.item;
-      layer = artLayer(it);
-      eyebrow.replaceChildren(h('div.eyebrow', null, s.kind === 'series' ? 'SERIE' : 'PELÍCULA'));
-      title.textContent = cleanTitle(it.name);
-      meta.textContent = metaLine(it.year, it.rating, it.genre);
-      desc.textContent = it.plot || '';
-      openBtn.lastChild.textContent = s.kind === 'series' ? 'Ver serie' : 'Ver película';
-      favWrap.append(favButton(s.kind, it.id, it.name, it.poster, { cls: 'pill.round.glass.f' }));
-    }
-    swapLayer(stage, old, layer);
-    const nextCtl = carouselControls(slides.length, index, move, (i) => { pinned = null; index = i; show(); });
-    ctl.replaceWith(nextCtl);
-    ctl = nextCtl;
-    if (!pinned) rot.schedule(index);
-  }
-  ctx.cleanup(() => preview && preview.stop());
-  show();
-  const api = {
-    el: box,
-    get pinned() { return pinned; },
-    redraw() { if (!pinned) show(); },
-    onUnpin: null,
-    setPinned(s) {
-      const same = (pinned && s && slideKey(pinned) === slideKey(s)) || (!pinned && !s);
-      if (same) return;
-      pinned = s;
-      if (s) rot.stop();
-      show();
+/**
+ * Blurred artwork washing behind a whole screen (Apple TV style). Returns the
+ * element and set(url): the new picture fades in over the old one.
+ */
+function ambient() {
+  const el = h('div.ambient', { 'aria-hidden': 'true' });
+  let cur = null, url = '';
+  return {
+    el,
+    set(next) {
+      if (!next || next === url) return;
+      url = next;
+      const layer = h('div.amb.out', null, coverImg(next, 'bg'));
+      el.append(layer);
+      requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove('out')));
+      const old = cur;
+      cur = layer;
+      if (old) {
+        old.classList.add('out');
+        setTimeout(() => old.remove(), 900);
+      }
     },
   };
-  return api;
+}
+
+/**
+ * The large centred carousel of Inicio: the current title in the middle, the
+ * previous and next ones peeking dimmed at the sides. ← → move it, OK opens,
+ * and it moves on by itself while nobody is on it.
+ */
+function heroCarousel(ctx, slides, { onOpen, onShow }) {
+  const box = h('div.hero3', { dataset: { top: '', group: 'hero' } });
+  const view = h('div.h3view');
+  const track = h('div.h3track');
+  view.append(track);
+  let index = 0;
+  const cards = slides.map((s, i) => {
+    const it = s.item;
+    const art = h('div.h3art');
+    if (it.backdrop) art.append(coverImg(it.backdrop, 'bg' + (reduce() ? '' : ' kb')));
+    else art.append(coverImg(it.poster, 'blur'), coverImg(it.poster, 'poster'));
+    const card = h('div.h3card.f', { tabIndex: -1, dataset: { key: 'h' + s.kind[0] + it.id }, title: cleanTitle(it.name) },
+      art, h('div.grad-l'), h('div.grad-b'),
+      h('div.h3info', null,
+        h('div.eyebrow', null, s.kind === 'series' ? 'SERIE' : 'PELÍCULA'),
+        h('div.title.clamp2', null, cleanTitle(it.name)),
+        h('div.meta.clamp1', null, metaLine(it.year, it.rating, it.genre)),
+        h('div.desc.clamp2', null, it.plot || ''),
+        h('div.h3btns', null,
+          h('span.pill.primary.h3go', null, icon('play'), s.kind === 'series' ? 'Ver serie' : 'Ver película'))));
+    card.addEventListener('click', () => (i === index ? onOpen(s) : go(i)));
+    card.addEventListener('focus', () => go(i));
+    track.append(card);
+    return card;
+  });
+  const prev = h('button.h3arrow.l', { type: 'button', tabIndex: -1, 'aria-label': 'Anterior', html: icon('chevL').outerHTML });
+  const next = h('button.h3arrow.r', { type: 'button', tabIndex: -1, 'aria-label': 'Siguiente', html: icon('chevR').outerHTML });
+  prev.addEventListener('click', () => go(index - 1));
+  next.addEventListener('click', () => go(index + 1));
+  let dotsEl = h('div');
+  box.append(view, prev, next, dotsEl);
+
+  function place() {
+    const c = cards[index];
+    if (!c) return;
+    const x = (view.clientWidth - c.offsetWidth) / 2 - c.offsetLeft;
+    track.style.transform = `translateX(${Math.round(x)}px)`;
+  }
+  function go(i) {
+    if (!cards.length) return;
+    const n = (i + cards.length) % cards.length;
+    const changed = n !== index;
+    index = n;
+    cards.forEach((c, k) => c.classList.toggle('on', k === index));
+    place();
+    const d = dots(cards.length, index, (k) => go(k));
+    d.classList.add('h3dots');
+    dotsEl.replaceWith(d);
+    dotsEl = d;
+    // Keep keyboard focus on the centred card.
+    if (changed && box.contains(document.activeElement) && document.activeElement !== cards[index]) {
+      cards[index].focus({ preventScroll: true });
+    }
+    onShow(slides[index]);
+    rot.schedule(index);
+  }
+  // ← → always step the carousel (the cards beyond the peeks are off screen).
+  box._dir = (dir) => {
+    if (dir === 'left') { if (index > 0) go(index - 1); return true; }
+    if (dir === 'right') { if (index < cards.length - 1) go(index + 1); return true; }
+    return false;
+  };
+  box._entry = () => cards[index];
+  const rot = rotator(ctx, box, cards.length, () => 9000, () => go(index + 1));
+  box.addEventListener('focusin', () => rot.stop());
+  box.addEventListener('focusout', () => rot.schedule(index));
+  const ro = new ResizeObserver(() => place());
+  ro.observe(view);
+  ctx.cleanup(() => ro.disconnect());
+  requestAnimationFrame(() => go(0));
+  return { el: box, redraw: () => place() };
+}
+
+/** Mis canales as places: chosen channels, then empty ones with a plus (always one at least). */
+function myChannelsShelf(ctx, favCh, opts = {}) {
+  const SLOTS = 6;
+  const empty = Math.max(1, SLOTS - favCh.length);
+  const items = [...favCh, ...Array(empty).fill(null)];
+  return shelf('Mis canales', items, (c, i) => {
+    if (c) return chCard(favCh, c, i, { sub: D.nowNext(c)?.now?.t || '' });
+    const k = i - favCh.length;
+    const label = k === 0 ? (favCh.length ? 'Añadir canal' : 'Elige tus canales') : '';
+    return addCard(label, '', () => pickChannels(ctx), 'slot' + k);
+  }, { live: favCh.length > 0, key: 'mine', more: () => pickChannels(ctx), moreLabel: favCh.length ? 'Editar' : 'Añadir', moreIcon: favCh.length ? 'edit' : 'plus', ...opts });
 }
 
 function homeScreen(ctx) {
   const scroller = h('div.scroll');
   if (!S.live.length && !S.vod.length && !S.series.length) return emptyState('Todavía no hay nada aquí', 'Añade una lista en Ajustes.');
-  const events = D.liveNow();
   const slides = slidesForHome();
-  const inSlides = new Set(slides.map(slideKey));
-  const sports = events.filter((e) => e.label !== 'NOTICIAS');
-  const news = events.filter((e) => e.label === 'NOTICIAS');
-  const recent = D.recentChannels();
+  const inSlides = new Set(slides.map((s) => s.kind[0] + s.item.id));
   const favCh = D.myChannels();
   const myList = S.favorites.filter((f) => f.kind !== 'live');
   const cont = D.continueWatching();
-  D.loadCaptures([...recent, ...events.map((e) => e.channel), ...favCh].map((c) => c.id)).then((n) => {
+  const amb = ambient();
+  D.loadCaptures(favCh.map((c) => c.id)).then((n) => {
     if (n > 0 && scroller.isConnected) refreshCaptures(scroller);
   });
 
-  // Bento: featured + live now.
-  if (slides.length || events.length) {
-    const featured = featuredBox(ctx, slides, {
-      onOpen: (s) => {
-        if (!s) return;
-        if (s.kind === 'live') {
-          const list = events.map((e) => e.channel);
-          playChannels(list.length ? list : [s.event.channel], Math.max(0, list.findIndex((c) => c.id === s.event.channel.id)));
-        } else if (s.kind === 'series') openSeries(ctx, s.item);
-        else openMovie(ctx, s.item);
-      },
+  if (slides.length) {
+    const hero = heroCarousel(ctx, slides, {
+      onOpen: (s) => (s.kind === 'series' ? openSeries(ctx, s.item) : openMovie(ctx, s.item)),
+      onShow: (s) => amb.set(s.item.backdrop || s.item.poster),
     });
-    const list = h('div.list');
-    const panel = h('div.livepanel', { dataset: { group: 'livenow', top: '' } },
-      h('div.ph', null, h('h4', null, h('i.dot'), 'En directo ahora'),
-        h('button.more', { type: 'button', tabIndex: -1, onclick: () => ctx.selectTab('live') }, 'Ver canales', icon('chevR', 'ic sm'))),
-      list);
-    if (!events.length) list.append(h('div.t-caption.faint', { style: { padding: '8px 10px' } }, 'Cuando la guía tenga partidos, eventos o informativos en emisión aparecerán aquí.'));
-    events.slice(0, 8).forEach((ev, i) => {
-      const r = h('div.lnr.f', { tabIndex: -1, dataset: { key: 'n' + ev.channel.id }, title: ev.title },
-        h('div.lg', null, logoTile(ev.channel.logo, ev.channel.name.slice(0, 2).toUpperCase())),
-        h('div.tx', null, h('div.t.clamp1', null, ev.title),
-          h('div.s.clamp1', null, h('b', null, ev.label), ev.channel.name.toLowerCase() !== ev.title.toLowerCase() ? '  ·  ' + ev.channel.name : '')),
-        ev.start ? progressBar((Date.now() - ev.start) / (ev.stop - ev.start)) : null);
-      // First click: the channel plays in the big box. Second click (or its button): full screen.
-      r.addEventListener('click', () => {
-        if (r.classList.contains('pin')) {
-          playChannels(events.map((e) => e.channel), i);
-          return;
-        }
-        list.querySelectorAll('.lnr.pin').forEach((x) => x.classList.remove('pin'));
-        r.classList.add('pin');
-        featured.setPinned({ kind: 'live', event: ev });
-      });
-      list.append(r);
-    });
-    featured.onUnpin = () => list.querySelectorAll('.lnr.pin').forEach((x) => x.classList.remove('pin'));
     // Wide artwork for the movies of the carousel (one request each, remembered).
     const noArt = slides.filter((x) => x.kind === 'movie' && !x.item.backdrop).map((x) => x.item);
-    if (noArt.length) D.prefetchBackdrops(noArt).then((ch) => { if (ch && scroller.isConnected) featured.redraw(); });
-    scroller.append(h('div.bento', { dataset: { top: '' } }, featured.el, panel));
+    if (noArt.length) D.prefetchBackdrops(noArt).then((ch) => { if (ch && scroller.isConnected) ctx.refresh(); });
+    scroller.append(hero.el);
   }
 
   // Rows below, in the order chosen in Organizar (hidden ones are skipped).
   const rm = D.recommendedMovies().filter((m) => !inSlides.has('m' + m.id));
   const rs = D.recommendedSeries().filter((x) => !inSlides.has('s' + x.id));
   const ROWS = {
-    mine: () => {
-      const items = [...favCh, null];
-      return shelf('Mis canales', items, (c, i) => (c
-        ? chCard(favCh, c, i, { sub: D.nowNext(c)?.now?.t || '' })
-        : addCard(favCh.length ? 'Añadir canales' : 'Elige tus canales', favCh.length ? '' : 'Tus favoritos, siempre a mano', () => pickChannels(ctx))),
-      { live: true, key: 'mine', more: () => pickChannels(ctx), moreLabel: favCh.length ? 'Editar' : 'Añadir', moreIcon: favCh.length ? 'edit' : 'plus' });
-    },
+    mine: () => myChannelsShelf(ctx, favCh),
     continue: () => cont.length && shelf('Seguir viendo', cont, (p) => {
       const card = posterCard({
         title: p.title, image: p.image, key: p.uid,
@@ -302,11 +298,8 @@ function homeScreen(ctx) {
       card.querySelector('.art').append(x);
       return card;
     }),
-    recent: () => recent.length && shelf('Últimos canales', recent, (c, i) => chCard(recent, c, i, { showAge: true }), { live: true, more: () => ctx.selectTab('live') }),
     movies: () => rm.length && shelf('Películas recomendadas', rm, (m) => movieCard(ctx, m), { more: () => ctx.selectTab('movies') }),
-    sports: () => sports.length && shelf('Deportes y eventos en directo', sports, (ev, i) => eventCard(ev, { onClick: () => playChannels(sports.map((e) => e.channel), i) }), { live: true }),
     series: () => rs.length && shelf('Series recomendadas', rs, (x) => seriesCard(ctx, x), { more: () => ctx.selectTab('series') }),
-    news: () => news.length && shelf('Noticias en directo', news, (ev, i) => eventCard(ev, { onClick: () => playChannels(news.map((e) => e.channel), i) }), { live: true }),
     mylist: () => myList.length && shelf('Mi lista', myList, (f) => posterCard({
       title: cleanTitle(f.title), image: f.image, key: f.kind + f.id,
       fav: { kind: f.kind, id: f.id, title: f.title, image: f.image },
@@ -323,86 +316,37 @@ function homeScreen(ctx) {
     if (el) scroller.append(el);
   }
   scroller.append(organizeBar(ctx, 'home'));
-  // A current picture for the channels of this page, taken one by one in the background.
-  const tourList = [...new Map([...favCh.slice(0, 10), ...recent.slice(0, 8), ...sports.map((e) => e.channel), ...news.map((e) => e.channel)]
-    .map((c) => [c.id, c])).values()].slice(0, 12);
-  if (tourList.length) ctx.cleanup(thumbTour(scroller, tourList));
-  return scroller;
+  // The poster in focus tints the background too.
+  scroller.addEventListener('focusin', (e) => {
+    const card = e.target.closest && e.target.closest('.shelf .card:not(.wide)');
+    const img = card && card.querySelector('.art img:not(.missing)');
+    if (img && img.currentSrc) amb.set(img.currentSrc);
+  });
+  if (favCh.length) ctx.cleanup(thumbTour(scroller, favCh.slice(0, 12)));
+  return h('div.screen.withamb', null, amb.el, scroller);
 }
 
-// ------------------------------------------------------------------ En vivo
-
-/** En vivo top: text on the left, the channel playing in a rounded box on the right. */
-function liveBand(ctx, slides, playOne) {
-  const band = h('div.liveband', { dataset: { top: '' } });
-  const chip = h('span.livechip');
-  const title = h('div.title.clamp3');
-  const sub = h('div.sub');
-  const bar = h('div.bar');
-  const desc = h('div.desc.clamp3');
-  const openBtn = button('Ver en directo', () => playOne(slides[index]), { primary: true, icon: 'play' });
-  const favWrap = h('span.favwrap');
-  const btns = h('div.btns', { dataset: { group: 'bandbtns' } }, openBtn, favWrap);
-  const txt = h('div.txtcol', null, h('div', null, chip), title, sub, bar, desc, btns);
-  const vid = h('div.vid.box');
-  const stage = h('div.stage');
-  let ctl = h('div');
-  vid.append(stage, ctl);
-  stage.addEventListener('click', () => playOne(slides[index]));
-  band.append(txt, vid);
-  let index = 0, layer = null, preview = null;
-  const rot = rotator(ctx, band, slides.length, () => 14000, () => move(1));
-  function move(d) {
-    index = (index + d + slides.length) % slides.length;
-    show();
-  }
-  function show() {
-    const ev = slides[index];
-    if (preview) preview.stop();
-    const old = layer;
-    layer = h('div.layer.out', { style: { background: `linear-gradient(135deg, #17171c, ${TINT[ev.label] || '#2e2e38'})` } });
-    preview = livePreview(ev.channel);
-    layer.append(preview.el);
-    swapLayer(stage, old, layer);
-    chip.replaceChildren(h('i.dot'), 'EN DIRECTO · ' + ev.label);
-    title.textContent = ev.title;
-    const lg = h('div.minilogo', null, logoTile(ev.channel.logo, '', { hideMissing: true }));
-    sub.replaceChildren(lg, h('span.clamp1', null, eventSubtitle(ev)));
-    bar.replaceChildren(ev.start ? progressBar((Date.now() - ev.start) / (ev.stop - ev.start)) : '');
-    desc.textContent = D.nowNext(ev.channel)?.now?.d || '';
-    favWrap.replaceChildren(favButton('live', ev.channel.id, ev.channel.name, ev.channel.logo, { heart: true, cls: 'pill.round.glass.f' }));
-    const next = carouselControls(slides.length, index, move, (i) => { index = i; show(); });
-    ctl.replaceWith(next);
-    ctl = next;
-    rot.schedule(index);
-  }
-  ctx.cleanup(() => preview && preview.stop());
-  show();
-  return band;
-}
+// ------------------------------------------------------------------ Canales
 
 function liveScreen(ctx) {
   const scroller = h('div.scroll');
   if (!S.live.length) return emptyState('No hay canales en esta lista', 'Si tu proveedor los incluye, prueba a actualizar la lista en Ajustes.');
   const events = D.liveNow();
-  const sports = events.filter((e) => e.label !== 'NOTICIAS');
-  const news = events.filter((e) => e.label === 'NOTICIAS');
-  const slides = [...sports.slice(0, 6), ...news.slice(0, 2)];
-  const shown = new Set(slides.map((e) => e.channel.id));
-  const more = sports.filter((e) => !shown.has(e.channel.id));
+  // Sports and events first, then news.
+  const now = [...events.filter((e) => e.label !== 'NOTICIAS'), ...events.filter((e) => e.label === 'NOTICIAS')];
   const recent = D.recentChannels();
-  D.loadCaptures([...recent, ...events.map((e) => e.channel)].map((c) => c.id)).then((n) => {
+  const favCh = D.myChannels();
+  D.loadCaptures([...favCh, ...recent, ...events.map((e) => e.channel)].map((c) => c.id)).then((n) => {
     if (n > 0 && scroller.isConnected) refreshCaptures(scroller);
   });
 
-  if (slides.length) {
-    scroller.append(liveBand(ctx, slides, (ev) => playChannels(events.map((e) => e.channel), Math.max(0, events.indexOf(ev)))));
-  }
+  // Mis canales on top, with its empty places.
+  scroller.append(myChannelsShelf(ctx, favCh));
   const section = channelSection(ctx, scroller);
   const capIds = [];
   const ROWS = {
-    events: () => more.length && shelf('Más deportes y eventos ahora', more, (ev, i) => eventCard(ev, { onClick: () => playChannels(more.map((e) => e.channel), i) }), { live: true }),
-    recent: () => recent.length && shelf('Últimos canales', recent, (c, i) => chCard(recent, c, i, { showAge: true }), { live: true }),
+    events: () => now.length && shelf('En directo ahora', now, (ev, i) => eventCard(ev, { onClick: () => playChannels(now.map((e) => e.channel), i) }), { live: true }),
+    recent: () => recent.length && shelf('Últimos canales', recent, (c, i) => chCard(recent, c, i, { showAge: true })),
     suggest: () => {
       const list = D.suggestedChannels();
       if (!list.length) return null;
@@ -425,6 +369,8 @@ function liveScreen(ctx) {
   if (capIds.length) D.loadCaptures(capIds).then((n) => { if (n > 0 && scroller.isConnected) refreshCaptures(scroller); });
   scroller.append(organizeBar(ctx, 'live'));
   scroller.append(section);
+  const tour = [...new Map([...favCh.slice(0, 10), ...recent.slice(0, 6), ...now.slice(0, 6).map((e) => e.channel)].map((c) => [c.id, c])).values()].slice(0, 12);
+  if (tour.length) ctx.cleanup(thumbTour(scroller, tour));
   return scroller;
 }
 
@@ -731,10 +677,10 @@ const ROW_NOTES = {
   mine: 'Tus canales, con el + para añadir', continue: 'Películas y series a medias', recent: 'Lo último que viste en directo',
   movies: 'Bien valoradas y recientes', sports: 'Partidos y eventos que se emiten ahora', series: 'Bien valoradas y recientes',
   news: 'Informativos en emisión', mylist: 'Películas y series que guardaste',
-  events: 'Partidos y eventos que se emiten ahora', suggest: 'Parecidos a Mis canales',
+  events: 'Partidos, eventos e informativos que se emiten ahora', suggest: 'Parecidos a Mis canales',
 };
 
-/** Button at the end of the rows of Inicio and En vivo. */
+/** Button at the end of the rows of Inicio and Canales. */
 function organizeBar(ctx, screen) {
   return h('div.orgbar', { dataset: { group: 'org' + screen } },
     button(screen === 'home' ? 'Organizar Inicio' : 'Organizar listas', () => organizeRows(ctx, screen), { icon: 'rows', cls: 'ghost' }));

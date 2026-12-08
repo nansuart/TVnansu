@@ -67,3 +67,21 @@ jobs:
             https://github.com/${{ github.repository }}/releases/latest/download/TVnansu.apk
           files: TVnansu.apk
           make_latest: true
+
+      # Walks through the TV app with the remote (Robolectric) and keeps a picture of
+      # each screen. It runs after publishing, so it never holds back a release.
+      - name: Capturas de la app en la tele
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          SNAPSHOTS: "1"
+        run: gradle :app:testReleaseUnitTest --tests 'com.nansu.tvnansu.ui.TvScreensSnapshot' --rerun --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-tv
+          path: |
+            app/build/snapshots/
+            app/build/reports/tests/
+          if-no-files-found: warn

@@ -64,6 +64,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // The screen captures (TvScreensSnapshot) draw with the app's own fonts and images.
+        unitTests.isIncludeAndroidResources = true
     }
 
     lint {

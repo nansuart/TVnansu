@@ -781,9 +781,9 @@ export { cleanTitle };
 // ------------------------------------------------------------------ "+" card
 
 /** Empty card with a plus, to add things to a row (Mis canales). */
-export function addCard(label, sub, onClick) {
-  const el = h('div.card.wide.addcard.f', { tabIndex: -1, dataset: { key: 'add' }, title: label },
-    h('div.art', null, h('div.plus', null, icon('plus')), h('div.lbl', null, label)),
+export function addCard(label, sub, onClick, key = 'add') {
+  const el = h('div.card.wide.addcard.f', { tabIndex: -1, dataset: { key }, title: label || 'Añadir canal' },
+    h('div.art', null, h('div.plus', null, icon('plus')), label ? h('div.lbl', null, label) : null),
     sub ? h('div.ttl.clamp1', null, sub) : null);
   bindClick(el, onClick);
   return el;
