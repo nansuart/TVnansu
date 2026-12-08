@@ -83,7 +83,7 @@ jobs:
       # each screen. It runs after publishing, so it never holds back a release.
       - name: Capturas de la app en la tele
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 25
         env:
           SNAPSHOTS: "1"
         run: gradle :app:testReleaseUnitTest --tests 'com.nansu.tvnansu.ui.TvScreensSnapshot' --rerun --no-daemon
