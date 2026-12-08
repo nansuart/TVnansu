@@ -563,5 +563,29 @@ async function start() {
 
 start();
 
+// ------------------------------------------------------------------ new version on the hosting
+//
+// version.json changes each time a new zip is uploaded. A page left open for days
+// (a TV browser, say) notices it and offers to reload; nothing reloads by itself
+// while something is playing.
+let loadedVersion = null;
+async function checkVersion() {
+  try {
+    const r = await fetch('version.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const v = (await r.json()).v;
+    if (!loadedVersion) { loadedVersion = v; return; }
+    if (v && v !== loadedVersion && !document.querySelector('.newver')) {
+      const b = h('button.newver.pill.primary.f', { type: 'button', tabIndex: -1 }, 'Nueva versión disponible · Recargar');
+      b.addEventListener('click', () => location.reload());
+      document.body.append(b);
+      if (!isPlaying()) toast('Hay una versión nueva de la web');
+    }
+  } catch { /* offline: try later */ }
+}
+checkVersion();
+setInterval(checkVersion, 30 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+
 export { reveal, popLayer };
 

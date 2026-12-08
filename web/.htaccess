@@ -13,7 +13,7 @@ AddType application/wasm .wasm
     <FilesMatch "\.(woff2|svg|wasm)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
-    <FilesMatch "\.(html|js|css)$">
+    <FilesMatch "\.(html|js|css|json)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
 </IfModule>

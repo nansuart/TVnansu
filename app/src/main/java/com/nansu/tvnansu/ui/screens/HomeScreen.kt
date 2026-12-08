@@ -357,6 +357,8 @@ private fun HeroCarousel(
     val side = (screenW - cardW) / 2
     val rowState = rememberLazyListState()
     var focusedIndex by remember { mutableIntStateOf(-1) }
+    // The card in the middle, focused or not: it keeps full colour while focus is below.
+    var currentIndex by remember { mutableIntStateOf(0) }
     val requesters = remember(slides.size) { List(slides.size) { FocusRequester() } }
 
     // Idle on a card: move on to the next one (the next card is always on screen, peeking).
@@ -388,10 +390,12 @@ private fun HeroCarousel(
                         width = cardW,
                         height = cardH,
                         reduceMotion = reduceMotion,
+                        current = i == currentIndex,
                         onClick = { onOpen(s) },
                         onLongClick = { onLongClick(s) },
                         onFocused = {
                             focusedIndex = i
+                            currentIndex = i
                             onFocusSlide(s)
                         },
                         onBlur = { if (focusedIndex == i) focusedIndex = -1 },
@@ -410,7 +414,7 @@ private fun HeroCarousel(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val current = if (focusedIndex >= 0) focusedIndex else rowState.firstVisibleItemIndex
+            val current = currentIndex
             slides.indices.forEach { i ->
                 val active = i == current
                 val w by animateDpAsState(if (active) 22.dp else 6.dp, label = "dot")
@@ -431,6 +435,7 @@ private fun HeroCard(
     width: Dp,
     height: Dp,
     reduceMotion: Boolean,
+    current: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFocused: () -> Unit,
@@ -438,7 +443,7 @@ private fun HeroCard(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val dim by animateFloatAsState(if (focused) 0f else 0.5f, tween(if (reduceMotion) 0 else 300), label = "dim")
+    val dim by animateFloatAsState(if (focused || current) 0f else 0.5f, tween(if (reduceMotion) 0 else 300), label = "dim")
     val shape = RoundedCornerShape(22.dp)
     Surface(
         onClick = onClick,

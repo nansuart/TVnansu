@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -46,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
@@ -129,12 +131,29 @@ fun MainScreen() {
     // Live previews stop while the bar has focus.
     LaunchedEffect(barHasFocus) { LivePreviewHub.paused.value = barHasFocus }
 
-    // First launch: start inside Home's content.
+    // Puts focus inside the section. Asking the content group first restores the last
+    // card used there; when the group can't take it (nothing composed yet, or nothing
+    // saved), focus goes to the current tab and moves down from it, like the remote would.
+    var contentHasFocus by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    suspend fun focusContent(): Boolean {
+        runCatching { contentRequester.requestFocus() }
+        delay(80)
+        if (contentHasFocus) return true
+        runCatching { tabRequesters[tabIndex].requestFocus() }
+        delay(40)
+        focusManager.moveFocus(FocusDirection.Down)
+        delay(80)
+        return contentHasFocus
+    }
+
+    // First launch: start inside Home's content, waiting for it to load if needed.
     LaunchedEffect(Unit) {
         if (!initialFocusDone) {
             delay(250)
-            if (runCatching { contentRequester.requestFocus() }.isFailure) {
-                runCatching { tabRequesters[tabIndex].requestFocus() }
+            for (attempt in 0 until 12) {
+                if (focusContent()) break
+                delay(300)
             }
             initialFocusDone = true
         }
@@ -143,7 +162,10 @@ fun MainScreen() {
     LaunchedEffect(pendingContentFocus) {
         if (pendingContentFocus == 0) return@LaunchedEffect
         delay(200)
-        runCatching { contentRequester.requestFocus() }
+        for (attempt in 0 until 6) {
+            if (focusContent()) break
+            delay(250)
+        }
     }
 
     fun selectTab(t: MainTab) {
@@ -194,6 +216,7 @@ fun MainScreen() {
             Box(
                 Modifier
                     .fillMaxSize()
+                    .onFocusChanged { contentHasFocus = it.hasFocus }
                     .focusRequester(contentRequester)
                     .focusRestorer()
                     .focusGroup()

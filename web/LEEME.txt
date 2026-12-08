@@ -4,7 +4,7 @@ nansu tv web — instalación en Hostinger
 Qué es
 ------
 La versión web de nansu tv, con el mismo diseño que la app de la tele: Inicio,
-En vivo, Películas, Series, Buscar y Ajustes. Funciona con tu cuenta Xtream
+Canales, Películas, Series, Buscar y Ajustes. Funciona con tu cuenta Xtream
 (servidor, usuario y contraseña) o con una lista M3U. La web no incluye contenido.
 
 Lleva un pequeño intermediario en PHP (carpeta "api") que pide las listas, la
@@ -33,12 +33,15 @@ volver a entrar te pedirá crear una nueva.
 
 Cómo se usa
 -----------
-- Con el ratón: menú arriba (Inicio, En vivo, Películas, Series, buscador y
+- Con el ratón: menú arriba (Inicio, Canales, Películas, Series, buscador y
   ajustes). Pasa el ratón por una fila para ver las flechas, y por una
   carátula para ver el botón + (Mi lista) o el corazón (canales favoritos).
-- En vivo: debajo de los destacados está la lista de todos los canales, con
-  filtros (Favoritos, Recientes, temas), categorías y buscador por nombre o
-  número.
+- Inicio: un carrusel de películas y series recomendadas (flechas a los lados
+  o ◀ ▶), Mis canales con huecos + para añadir canales, Seguir viendo y las
+  recomendaciones.
+- Canales: arriba Mis canales; debajo, lo que se emite en directo, tus listas y
+  la guía de programación con todos los canales, filtros (Favoritos, Recientes,
+  temas), categorías y buscador por nombre o número.
 - Reproductor: mueve el ratón para ver los controles. Clic pausa, doble clic
   pantalla completa, la rueda sube y baja el volumen. En directo tienes canal
   anterior/siguiente y la lista de canales con buscador.
@@ -71,6 +74,17 @@ Actualizar
 ----------
 Sube el .zip nuevo y extráelo encima. La contraseña se conserva porque el
 archivo password.php no viene en el .zip.
+
+Los navegadores piden siempre la última versión de los archivos (el .htaccess
+lo indica). Si alguien tiene la web abierta mientras subes la nueva, en menos
+de media hora le aparece abajo a la derecha "Nueva versión disponible ·
+Recargar". Los datos de cada navegador (lista, favoritos, progreso) se
+mantienen.
+
+App de la tele: Ajustes → Actualizaciones busca la última versión publicada,
+la descarga y abre el instalador de Android. Se instala encima y conserva
+perfiles, listas y Mis canales. La primera vez Android pide permiso para
+instalar apps desde nansu tv.
 
 
 Licencias

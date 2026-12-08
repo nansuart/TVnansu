@@ -732,3 +732,6 @@ body.kbd .gprog:focus b, body.kbd .gprog:focus span { color: #0a0a0d; opacity: 1
   .favbtn, .chrow .fav { opacity: 1; }
   .boxctl .pill.round { opacity: 1; }
 }
+
+/* ------------------------------------------------------------ new version notice */
+.newver { position: fixed; right: var(--pad); bottom: 24px; z-index: 90; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
