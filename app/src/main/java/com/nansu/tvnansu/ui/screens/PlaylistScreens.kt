@@ -44,6 +44,7 @@ import com.nansu.tvnansu.ui.nav.Dest
 import com.nansu.tvnansu.ui.nav.LocalNavigator
 import com.nansu.tvnansu.ui.theme.Palette
 import com.nansu.tvnansu.ui.theme.Type
+import com.nansu.tvnansu.ui.toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -457,7 +458,7 @@ fun SettingsScreen() {
         Spacer(Modifier.height(12.dp))
         SettingRow(
             title = "Vista previa en directo",
-            description = "El destacado de Inicio y el carrusel de En vivo muestran el canal en movimiento y sin sonido. Usa una conexión mientras se ve; desactívala si tu proveedor solo permite una.",
+            description = "La guía de programación muestra el canal en movimiento y sin sonido. Usa una conexión mientras se ve; desactívala si tu proveedor solo permite una.",
         ) {
             Segmented(
                 options = listOf("No", "Sí"),
@@ -471,7 +472,7 @@ fun SettingsScreen() {
         Spacer(Modifier.height(10.dp))
         SettingRow(
             title = "Miniaturas automáticas de canales",
-            description = "Cuando dejas la tele quieta en Inicio o En vivo, se abren uno a uno tus últimos canales y los directos destacados unos segundos, sin sonido, para guardar una imagen de lo que emiten. Se detiene al pulsar cualquier botón. Necesita la vista previa activada.",
+            description = "Cuando dejas la tele quieta en Inicio o Canales, se abren uno a uno tus últimos canales y los directos destacados unos segundos, sin sonido, para guardar una imagen de lo que emiten. Se detiene al pulsar cualquier botón. Necesita la vista previa activada.",
         ) {
             Segmented(
                 options = listOf("No", "Sí"),
@@ -551,6 +552,9 @@ fun SettingsScreen() {
         )
 
         Spacer(Modifier.height(32.dp))
+        UpdateSection()
+
+        Spacer(Modifier.height(32.dp))
         Text(
             "nansu tv ${com.nansu.tvnansu.BuildConfig.VERSION_NAME}  ·  Reproductor personal. La app no incluye contenido.",
             style = Type.Caption,
@@ -575,5 +579,47 @@ private fun SettingRow(title: String, description: String, control: @Composable 
             Text(description, style = Type.Caption, color = Palette.TextDim)
         }
         control()
+    }
+}
+
+/** Ajustes → Actualizaciones: looks for a newer release, downloads it and opens the installer. */
+@Composable
+private fun UpdateSection() {
+    val repo = LocalRepository.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state by com.nansu.tvnansu.data.Updater.state.collectAsState()
+    val U = com.nansu.tvnansu.data.Updater
+    Text("Actualizaciones", style = Type.Title, color = Palette.Text)
+    Spacer(Modifier.height(12.dp))
+    val (title, description) = when (val st = state) {
+        is com.nansu.tvnansu.data.Updater.State.Available ->
+            "Versión ${st.release.name} disponible" to "Tienes la ${com.nansu.tvnansu.BuildConfig.VERSION_NAME}. Se descarga y se instala encima: perfiles, listas y Mis canales se mantienen."
+        is com.nansu.tvnansu.data.Updater.State.Downloading ->
+            "Descargando ${st.release.name}… ${(st.progress * 100).toInt()} %" to "Puedes seguir usando la app mientras tanto."
+        is com.nansu.tvnansu.data.Updater.State.Ready ->
+            "Lista para instalar ${st.release.name}" to "Se abrirá el instalador de Android. La primera vez puede pedir permiso para instalar apps de esta fuente."
+        com.nansu.tvnansu.data.Updater.State.Checking -> "Buscando…" to "Consultando la última versión publicada."
+        com.nansu.tvnansu.data.Updater.State.UpToDate -> "Estás al día" to "Tienes la última versión (${com.nansu.tvnansu.BuildConfig.VERSION_NAME})."
+        is com.nansu.tvnansu.data.Updater.State.Failed -> "No se pudo actualizar" to st.message
+        com.nansu.tvnansu.data.Updater.State.Idle -> "Versión ${com.nansu.tvnansu.BuildConfig.VERSION_NAME}" to "Busca si hay una versión nueva publicada."
+    }
+    SettingRow(title, description) {
+        when (val st = state) {
+            is com.nansu.tvnansu.data.Updater.State.Available -> PillButton("Descargar e instalar", primary = true, onClick = {
+                scope.launch {
+                    val f = U.download(context.applicationContext, repo.http, st.release)
+                    if (f != null && !U.install(context, f)) {
+                        context.toast("Permite instalar apps de nansu tv y vuelve a pulsar Instalar")
+                    }
+                }
+            })
+            is com.nansu.tvnansu.data.Updater.State.Downloading -> Spinner(size = 20)
+            is com.nansu.tvnansu.data.Updater.State.Ready -> PillButton("Instalar", primary = true, onClick = {
+                if (!U.install(context, st.file)) context.toast("Permite instalar apps de nansu tv y vuelve a pulsar Instalar")
+            })
+            com.nansu.tvnansu.data.Updater.State.Checking -> Spinner(size = 20)
+            else -> PillButton("Buscar actualizaciones", onClick = { scope.launch { U.check(repo.http) } })
+        }
     }
 }

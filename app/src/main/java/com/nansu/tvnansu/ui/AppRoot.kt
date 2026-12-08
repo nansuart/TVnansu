@@ -23,6 +23,7 @@ import com.nansu.tvnansu.ui.screens.CategoryGridScreen
 import com.nansu.tvnansu.ui.screens.LiveGuideScreen
 import com.nansu.tvnansu.ui.screens.MainScreen
 import com.nansu.tvnansu.ui.screens.MovieDetailScreen
+import com.nansu.tvnansu.ui.screens.PickChannelScreen
 import com.nansu.tvnansu.ui.screens.PlatformScreen
 import com.nansu.tvnansu.ui.screens.ProfileEditScreen
 import com.nansu.tvnansu.ui.screens.ProfilePickerScreen
@@ -46,6 +47,14 @@ fun AppRoot() {
             else -> Dest.Main
         }
         if (active != null && active.lastSync != 0L) repo.refreshIfStale()
+    }
+
+    // A quiet look for a newer version a little after start; Ajustes shows it.
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        delay(12_000)
+        val rel = com.nansu.tvnansu.data.Updater.check(repo.http)
+        if (rel != null) appContext.toast("Hay una versión nueva (${rel.name}). Puedes instalarla en Ajustes.")
     }
 
     Box(
@@ -81,6 +90,7 @@ fun AppRoot() {
                     is Dest.Grid -> CategoryGridScreen(current.kind, current.categoryId, current.title)
                     is Dest.Platform -> PlatformScreen(current.name)
                     is Dest.LiveGuide -> LiveGuideScreen(current.start)
+                    Dest.PickChannel -> PickChannelScreen()
                     is Dest.Player -> PlayerScreen(current.request)
                 }
             }

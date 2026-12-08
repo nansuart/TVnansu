@@ -75,10 +75,24 @@ class Actions(
         }
     }
 
-    /** From the "+" of Mis canales: the guide with every channel, and how to add one. */
+    /** From a "+" of Mis canales: the channel picker. */
     fun pickMyChannels() {
-        nav.push(Dest.LiveGuide(null))
-        context.toast("Mantén pulsado OK sobre un canal para añadirlo a Mis canales")
+        nav.push(Dest.PickChannel)
+    }
+
+    /** Puts a channel in Mis canales (if it isn't there yet), then [done] runs. */
+    fun addMyChannel(remoteId: String, title: String, image: String?, done: () -> Unit) {
+        scope.launch {
+            val uid = repo.uid(playlistId, Kind.LIVE, remoteId)
+            val already = repo.favoritesOf(playlistId, Kind.LIVE).any { it.uid == uid }
+            if (already) {
+                context.toast("$title ya está en Mis canales")
+            } else {
+                repo.toggleFavorite(playlistId, Kind.LIVE, remoteId, title, image)
+                context.toast("Añadido a Mis canales")
+            }
+            done()
+        }
     }
 
     fun removeFromContinue(p: ProgressEntity) {

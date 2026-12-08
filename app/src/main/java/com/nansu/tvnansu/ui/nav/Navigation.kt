@@ -15,6 +15,7 @@ sealed class Dest(val key: String) {
     data class Series(val remoteId: String) : Dest("series:$remoteId")
     data class Platform(val name: String) : Dest("platform:$name")
     data class LiveGuide(val start: String?) : Dest("liveguide:$start")
+    data object PickChannel : Dest("pickchannel")
     data class Grid(val kind: Kind, val categoryId: String, val title: String) : Dest("grid:${kind.name}:$categoryId")
     data class Player(val request: PlayRequest, val stamp: Long = System.nanoTime()) : Dest("player:$stamp")
 }

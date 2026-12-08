@@ -1,20 +1,15 @@
 package com.nansu.tvnansu.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,77 +23,68 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import com.nansu.tvnansu.data.LiveEvent
 import com.nansu.tvnansu.data.db.ChannelEntity
 import com.nansu.tvnansu.data.db.FavoriteEntity
 import com.nansu.tvnansu.data.db.Kind
 import com.nansu.tvnansu.data.db.MovieEntity
 import com.nansu.tvnansu.data.db.SeriesEntity
 import com.nansu.tvnansu.ui.Fmt
-import com.nansu.tvnansu.ui.LocalEdge
 import com.nansu.tvnansu.ui.LocalRepository
 import com.nansu.tvnansu.ui.LocalTopInset
+import com.nansu.tvnansu.ui.PivotScroll
 import com.nansu.tvnansu.ui.RevealScroll
 import com.nansu.tvnansu.ui.keepAtTop
+import com.nansu.tvnansu.ui.components.ChannelArt
+import com.nansu.tvnansu.ui.components.EmptySlotArt
+import com.nansu.tvnansu.ui.components.EmptyState
+import com.nansu.tvnansu.ui.components.FocusGlow
+import com.nansu.tvnansu.ui.components.Glass
+import com.nansu.tvnansu.ui.components.HeroData
+import com.nansu.tvnansu.ui.components.MediaCard
+import com.nansu.tvnansu.ui.components.Shelf
 import com.nansu.tvnansu.ui.components.Skeleton
 import com.nansu.tvnansu.ui.components.SkeletonShelf
-import kotlinx.coroutines.launch
-import com.nansu.tvnansu.ui.components.CaptureImage
-import com.nansu.tvnansu.ui.components.ChannelArt
-import com.nansu.tvnansu.ui.components.ChannelLogo
-import com.nansu.tvnansu.ui.components.CoverBox
-import com.nansu.tvnansu.ui.components.EmptyState
-import com.nansu.tvnansu.ui.components.EventCard
-import com.nansu.tvnansu.ui.components.HeroData
-import com.nansu.tvnansu.ui.components.LiveChip
-import com.nansu.tvnansu.ui.components.LiveNowRow
-import com.nansu.tvnansu.ui.components.LivePreview
-import com.nansu.tvnansu.ui.components.MediaCard
-import com.nansu.tvnansu.ui.components.PillButton
-import com.nansu.tvnansu.ui.components.PillShape
-import com.nansu.tvnansu.ui.components.Shelf
 import com.nansu.tvnansu.ui.components.cleanTitle
-import com.nansu.tvnansu.ui.components.rememberCapture
-import com.nansu.tvnansu.ui.components.themeTint
 import com.nansu.tvnansu.ui.focusMemory
 import com.nansu.tvnansu.ui.rememberActions
 import com.nansu.tvnansu.ui.rememberFocusMemory
@@ -131,7 +117,7 @@ fun metaLine(year: String?, rating: Float, genre: String?): String =
         genre?.takeIf { it.isNotBlank() },
     ).joinToString("  ·  ")
 
-/** One page of the featured block: a live broadcast, a movie or a series. */
+/** One page of the hero carousel: a movie or a series. */
 private data class Slide(
     val key: String,
     val kind: Kind,
@@ -143,7 +129,6 @@ private data class Slide(
     val image: String?,
     val wide: Boolean,
     val poster: String?,
-    val event: LiveEvent? = null,
 )
 
 private fun movieSlide(m: MovieEntity) = Slide(
@@ -156,12 +141,15 @@ private fun seriesSlide(s: SeriesEntity) = Slide(
     metaLine(s.year, s.rating, s.genre), s.plot, s.backdrop ?: s.poster, s.backdrop != null, s.poster,
 )
 
-private fun eventSlide(e: LiveEvent) = Slide(
-    "e:" + e.channel.remoteId, Kind.LIVE, e.channel.remoteId, e.title, "EN DIRECTO · ${e.label}",
-    com.nansu.tvnansu.ui.components.eventSubtitle(e),
-    null, null, false, null, e,
-)
+/** Places in Mis canales: at least this many show, empty ones with a plus. */
+private const val MY_CHANNEL_SLOTS = 6
 
+/**
+ * Inicio: one menu of recommendations. A large centred carousel (the next and
+ * previous titles peek at the sides), then Mis canales with empty places to fill,
+ * Seguir viendo, recommended movies and series, and Mi lista. The artwork in focus
+ * washes, blurred, behind the whole screen.
+ */
 @Composable
 fun HomeScreen() {
     val repo = LocalRepository.current
@@ -169,11 +157,9 @@ fun HomeScreen() {
     val memory = rememberFocusMemory()
     val pid by repo.activeId.collectAsState()
     val version by repo.dataVersion.collectAsState()
-    val edge = LocalEdge.current
     val reduceMotion = repo.prefs.reduceMotion
-    val previewOn = repo.prefs.livePreview
     val headerHidden = LocalHeaderHidden.current
-    val scope = rememberCoroutineScope()
+    val ambient = LocalAmbient.current
 
     // Everything below starts from what was shown last time (kept in memory), so
     // coming back to Inicio is instant; fresh data replaces it when it arrives.
@@ -181,17 +167,15 @@ fun HomeScreen() {
         .collectAsState(initial = repo.peek("cw:$pid") ?: emptyList())
     val favorites by remember(pid) { repo.favorites(pid) }
         .collectAsState(initial = repo.peek("fav:$pid") ?: emptyList())
-    val recentRefs by remember(pid) { repo.recentChannels(pid) }.collectAsState(initial = emptyList())
     LaunchedEffect(continueList) { repo.store("cw:$pid", continueList) }
     LaunchedEffect(favorites) { repo.store("fav:$pid", favorites) }
 
-    val recentChannels by produceState(repo.peek<List<ChannelEntity>>("home:recent:$pid") ?: emptyList(), pid, recentRefs, version) {
-        if (recentRefs.isEmpty() && value.isNotEmpty()) return@produceState
-        value = repo.channelsByIds(pid, recentRefs.map { it.remoteId }.distinct())
-        repo.store("home:recent:$pid", value)
-    }
-    val favoriteChannels by produceState(emptyList<ChannelEntity>(), pid, favorites, version) {
-        value = repo.channelsByIds(pid, favorites.filter { it.kind == Kind.LIVE.name }.map { it.remoteId }.distinct())
+    // Mis canales in the order they were added: new ones fill the next empty place.
+    val liveFavIds = favorites.filter { it.kind == Kind.LIVE.name }.sortedBy { it.addedAt }.map { it.remoteId }.distinct()
+    val favoriteChannels by produceState(repo.peek<List<ChannelEntity>>("home:mine:$pid") ?: emptyList(), pid, liveFavIds, version) {
+        val found = repo.channelsByIds(pid, liveFavIds).associateBy { it.remoteId }
+        value = liveFavIds.mapNotNull { found[it] }
+        repo.store("home:mine:$pid", value)
     }
     val moviesOrNull by produceState(repo.peek<List<MovieEntity>>(repo.memoKey("recm", pid)), pid, version) {
         value = repo.cached(repo.memoKey("recm", pid)) { repo.recommendedMovies(pid) }
@@ -203,71 +187,39 @@ fun HomeScreen() {
     val series = seriesOrNull ?: emptyList()
     val myList = favorites.filter { it.kind == Kind.MOVIE.name || it.kind == Kind.SERIES.name }
 
-    // Live sports, events and news from the guide (shared with En vivo, refreshed every minute).
-    val epgVersion by repo.epgVersion.collectAsState()
-    var minuteTick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            minuteTick++
-        }
-    }
-    val liveEvents by produceState(repo.peek<List<LiveEvent>>(repo.memoKey("live", pid)) ?: emptyList(), pid, version, epgVersion, minuteTick) {
-        value = repo.liveNowShared(pid)
-    }
-    val sports = liveEvents.filter { it.label != "NOTICIAS" }
-    val news = liveEvents.filter { it.label == "NOTICIAS" }
-
-    // Featured block: the top live event first, then movies and series (wide artwork first).
+    // Carousel: recommended and recently added titles, wide artwork first.
     var backdropTick by remember { mutableIntStateOf(0) }
-    val leadEvent = sports.firstOrNull() ?: news.firstOrNull()
-    val secondEvent = (if (sports.size > 1) sports[1] else news.firstOrNull())?.takeIf { it != leadEvent }
-    val slidesKey = repo.memoKey("slides", pid)
-    val slides by produceState(repo.peek<List<Slide>>(slidesKey) ?: emptyList(), pid, version, backdropTick, leadEvent?.channel?.remoteId, secondEvent?.channel?.remoteId) {
-        val ms = repo.dao.recentMovies(pid, 6).distinctBy { it.remoteId }
-        val ss = repo.dao.recentSeries(pid, 6).distinctBy { it.remoteId }
-        val vod = ArrayList<Slide>()
+    val slidesKey = repo.memoKey("slides2", pid)
+    val slides by produceState(repo.peek<List<Slide>>(slidesKey) ?: emptyList(), pid, version, backdropTick, movies.size, series.size) {
+        val ms = (movies.take(6) + repo.dao.recentMovies(pid, 6)).distinctBy { it.remoteId }
+        val ss = (series.take(6) + repo.dao.recentSeries(pid, 6)).distinctBy { it.remoteId }
+        val all = ArrayList<Slide>()
         for (i in 0 until maxOf(ms.size, ss.size)) {
-            ms.getOrNull(i)?.let { vod += movieSlide(it) }
-            ss.getOrNull(i)?.let { vod += seriesSlide(it) }
+            ms.getOrNull(i)?.let { all += movieSlide(it) }
+            ss.getOrNull(i)?.let { all += seriesSlide(it) }
         }
-        val sorted = vod.sortedByDescending { it.wide }.take(6).toMutableList()
-        leadEvent?.let { sorted.add(0, eventSlide(it)) }
-        secondEvent?.let { sorted.add(minOf(3, sorted.size), eventSlide(it)) }
+        val sorted = all.filter { it.image != null }.sortedByDescending { it.wide }.take(8)
         value = sorted
         repo.store(slidesKey, sorted)
-        if (backdropTick == 0 && repo.prefetchBackdrops(ms.take(6))) backdropTick++
+        if (backdropTick == 0 && repo.prefetchBackdrops(ms.take(8))) backdropTick++
     }
-    var slideIndex by rememberSaveable { mutableIntStateOf(0) }
-    var pinned by remember { mutableStateOf<Slide?>(null) }
-    LaunchedEffect(slideIndex, slides, pinned, reduceMotion) {
-        if (pinned != null || slides.size < 2 || reduceMotion) return@LaunchedEffect
-        val current = slides[slideIndex % slides.size]
-        delay(if (current.event != null) 20_000 else 8_000)
-        slideIndex = (slideIndex + 1) % slides.size
+    LaunchedEffect(slides) {
+        if (ambient.value == null) ambient.value = slides.firstOrNull()?.image
     }
 
     val loading = moviesOrNull == null || seriesOrNull == null
-    val nothing = continueList.isEmpty() && recentChannels.isEmpty() && movies.isEmpty() &&
-        series.isEmpty() && myList.isEmpty() && favoriteChannels.isEmpty() && liveEvents.isEmpty()
+    val nothing = continueList.isEmpty() && movies.isEmpty() && series.isEmpty() &&
+        myList.isEmpty() && favoriteChannels.isEmpty() && slides.isEmpty()
     if (nothing && !loading) {
         EmptyState(
             title = "Todavía no hay nada aquí",
-            message = "Explora En vivo, Películas o Series. Lo que veas aparecerá en Inicio.",
+            message = "Explora Canales, Películas o Series. Lo que veas aparecerá en Inicio.",
         )
         return
     }
 
     fun openSlide(s: Slide) {
-        when (s.kind) {
-            Kind.LIVE -> {
-                val ev = s.event ?: return
-                val list = liveEvents.map { it.channel }.ifEmpty { listOf(ev.channel) }
-                actions.playChannels(list, list.indexOfFirst { it.remoteId == ev.channel.remoteId }.coerceAtLeast(0))
-            }
-            Kind.SERIES -> actions.openSeries(s.remoteId)
-            else -> actions.openMovie(s.remoteId)
-        }
+        if (s.kind == Kind.SERIES) actions.openSeries(s.remoteId) else actions.openMovie(s.remoteId)
     }
 
     val listState = rememberLazyListState()
@@ -280,80 +232,29 @@ fun HomeScreen() {
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = LocalTopInset.current, bottom = 72.dp),
         ) {
-            item(key = "bento") {
-                val shown = pinned ?: slides.getOrNull(slideIndex % slides.size.coerceAtLeast(1))
-                Row(
-                    Modifier
-                        .padding(start = edge, end = 36.dp, bottom = 20.dp)
-                        .fillMaxWidth()
-                        .height(256.dp)
-                        // The whole block always comes fully into view.
-                        .keepAtTop(listState)
-                ) {
-                    if (shown == null && slides.isEmpty()) {
-                        Skeleton(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            RoundedCornerShape(20.dp),
-                        )
-                    } else {
-                        FeaturedBlock(
-                            slide = shown,
-                            index = slideIndex % slides.size.coerceAtLeast(1),
-                            count = slides.size,
-                            pinned = pinned != null,
-                            reduceMotion = reduceMotion,
-                            previewOn = previewOn,
-                            onMove = { d -> if (slides.isNotEmpty()) slideIndex = (slideIndex + d + slides.size) % slides.size },
-                            onOpen = { shown?.let { openSlide(it) } },
-                            onLongClick = {
-                                val s = shown ?: return@FeaturedBlock
-                                if (s.kind != Kind.LIVE) actions.toggleFavorite(s.kind, s.remoteId, s.title, s.poster)
-                            },
-                            memory = memory,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        )
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    LiveNowPanel(
-                        events = liveEvents.take(4),
-                        onFocusEvent = { pinned = eventSlide(it) },
-                        onPanelFocus = { has -> if (!has) pinned = null },
-                        onPlay = { ev ->
-                            val list = liveEvents.map { it.channel }
-                            actions.playChannels(list, liveEvents.indexOf(ev))
-                        },
+            item(key = "hero") {
+                if (slides.isEmpty()) {
+                    HeroSkeleton(Modifier.keepAtTop(listState))
+                } else {
+                    HeroCarousel(
+                        slides = slides,
+                        reduceMotion = reduceMotion,
+                        onFocusSlide = { ambient.value = it.image },
+                        onOpen = { openSlide(it) },
+                        onLongClick = { actions.toggleFavorite(it.kind, it.remoteId, it.title, it.poster) },
                         memory = memory,
-                        modifier = Modifier
-                            .width(266.dp)
-                            .fillMaxHeight(),
+                        modifier = Modifier.keepAtTop(listState),
                     )
                 }
             }
-            // Mis canales: the channels with the heart, and a card to add more.
+            // Mis canales: the chosen channels, then empty places with a plus.
             if (!loading || favoriteChannels.isNotEmpty()) {
                 item(key = "mine") {
-                    Shelf("Mis canales", live = favoriteChannels.isNotEmpty(), modifier = Modifier.animateItem()) {
-                        items(favoriteChannels, key = { "f:" + it.remoteId }) { c ->
-                            ChannelCard(
-                                c = c,
-                                width = 188.dp,
-                                onClick = { actions.playChannels(favoriteChannels, favoriteChannels.indexOf(c)) },
-                                onLongClick = { actions.toggleFavorite(Kind.LIVE, c.remoteId, c.name, c.logo) },
-                                modifier = Modifier.focusMemory("favch:${c.remoteId}", memory),
-                            )
-                        }
-                        item(key = "add") {
-                            AddChannelsCard(
-                                empty = favoriteChannels.isEmpty(),
-                                onClick = { actions.pickMyChannels() },
-                                modifier = Modifier.focusMemory("favch:add", memory),
-                            )
-                        }
-                    }
+                    MyChannelsShelf(
+                        channels = favoriteChannels,
+                        memory = memory,
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
             if (loading && continueList.isEmpty()) {
@@ -373,23 +274,8 @@ fun HomeScreen() {
                                 progress = fraction,
                                 onClick = { actions.openProgress(p) },
                                 onLongClick = { actions.removeFromContinue(p) },
+                                onFocused = { p.image?.let { ambient.value = it } },
                                 modifier = Modifier.focusMemory("continue:${p.uid}", memory),
-                            )
-                        }
-                    }
-                }
-            }
-            if (recentChannels.isNotEmpty()) {
-                item(key = "recent") {
-                    Shelf("Últimos canales", live = true, modifier = Modifier.animateItem()) {
-                        items(recentChannels, key = { "r:" + it.remoteId }) { c ->
-                            ChannelCard(
-                                c = c,
-                                width = 188.dp,
-                                showAge = true,
-                                onClick = { actions.playChannels(recentChannels, recentChannels.indexOf(c)) },
-                                onLongClick = { actions.toggleFavorite(Kind.LIVE, c.remoteId, c.name, c.logo) },
-                                modifier = Modifier.focusMemory("recent:${c.remoteId}", memory),
                             )
                         }
                     }
@@ -405,20 +291,8 @@ fun HomeScreen() {
                                 rating = m.rating,
                                 onClick = { actions.openMovie(m) },
                                 onLongClick = { actions.toggleFavorite(Kind.MOVIE, m.remoteId, m.name, m.poster) },
+                                onFocused = { (m.backdrop ?: m.poster)?.let { ambient.value = it } },
                                 modifier = Modifier.focusMemory("movie:${m.remoteId}", memory),
-                            )
-                        }
-                    }
-                }
-            }
-            if (sports.isNotEmpty()) {
-                item(key = "sports") {
-                    Shelf("Deportes y eventos en directo", live = true, modifier = Modifier.animateItem()) {
-                        items(sports, key = { "sp:" + it.channel.remoteId }) { ev ->
-                            EventCard(
-                                event = ev,
-                                onClick = { actions.playChannels(sports.map { it.channel }, sports.indexOf(ev)) },
-                                modifier = Modifier.focusMemory("sp:${ev.channel.remoteId}", memory),
                             )
                         }
                     }
@@ -434,20 +308,8 @@ fun HomeScreen() {
                                 rating = s.rating,
                                 onClick = { actions.openSeries(s) },
                                 onLongClick = { actions.toggleFavorite(Kind.SERIES, s.remoteId, s.name, s.poster) },
+                                onFocused = { (s.backdrop ?: s.poster)?.let { ambient.value = it } },
                                 modifier = Modifier.focusMemory("series:${s.remoteId}", memory),
-                            )
-                        }
-                    }
-                }
-            }
-            if (news.isNotEmpty()) {
-                item(key = "news") {
-                    Shelf("Noticias en directo", live = true, modifier = Modifier.animateItem()) {
-                        items(news, key = { "nw:" + it.channel.remoteId }) { ev ->
-                            EventCard(
-                                event = ev,
-                                onClick = { actions.playChannels(news.map { it.channel }, news.indexOf(ev)) },
-                                modifier = Modifier.focusMemory("nw:${ev.channel.remoteId}", memory),
                             )
                         }
                     }
@@ -464,209 +326,232 @@ fun HomeScreen() {
     }
 }
 
-// ---------------------------------------------------------------------------- featured
+// ---------------------------------------------------------------------------- hero carousel
 
+private val HERO_GAP = 20.dp
+
+/** Size of the centred card: about 62% of the width, never taller than 300dp. */
+private fun heroCardSize(screenWidth: Dp): Pair<Dp, Dp> {
+    val w = (screenWidth * 0.62f).coerceAtMost(300.dp * 2.1f)
+    return w to (w / 2.1f)
+}
+
+/**
+ * The large centred carousel. The card in focus sits in the middle with a white
+ * edge; its neighbours peek dimmed at each side. Resting on a card for a while
+ * moves on to the next one by itself.
+ */
 @Composable
-private fun FeaturedBlock(
-    slide: Slide?,
-    index: Int,
-    count: Int,
-    pinned: Boolean,
+private fun HeroCarousel(
+    slides: List<Slide>,
     reduceMotion: Boolean,
-    previewOn: Boolean,
-    onMove: (Int) -> Unit,
-    onOpen: () -> Unit,
-    onLongClick: () -> Unit,
+    onFocusSlide: (Slide) -> Unit,
+    onOpen: (Slide) -> Unit,
+    onLongClick: (Slide) -> Unit,
     memory: MutableState<String?>,
     modifier: Modifier = Modifier,
 ) {
-    var hasFocus by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(20.dp)
-    val borderAlpha by androidx.compose.animation.core.animateFloatAsState(if (hasFocus) 0.9f else 0.06f, label = "fb")
-    Box(
-        modifier
-            .clip(shape)
-            .background(Palette.Surface)
-            .border(BorderStroke(if (hasFocus) 1.5.dp else 1.dp, Color.White.copy(alpha = borderAlpha)), shape)
-            .onFocusChanged { hasFocus = it.hasFocus }
-    ) {
-        AnimatedContent(
-            targetState = slide,
-            transitionSpec = {
-                val d = if (reduceMotion) 0 else 700
-                fadeIn(tween(d)) togetherWith fadeOut(tween(d))
-            },
-            contentKey = { it?.key },
-            label = "slide",
-        ) { s ->
-            if (s != null) SlideArt(s, reduceMotion, previewOn)
+    val config = LocalConfiguration.current
+    val screenW = config.screenWidthDp.dp
+    val (cardW, cardH) = heroCardSize(screenW)
+    val side = (screenW - cardW) / 2
+    val rowState = rememberLazyListState()
+    var focusedIndex by remember { mutableIntStateOf(-1) }
+    val requesters = remember(slides.size) { List(slides.size) { FocusRequester() } }
+
+    // Idle on a card: move on to the next one (the next card is always on screen, peeking).
+    LaunchedEffect(focusedIndex, reduceMotion, slides.size) {
+        val i = focusedIndex
+        if (i < 0 || reduceMotion || slides.size < 2) return@LaunchedEffect
+        delay(9_000)
+        val next = (i + 1) % slides.size
+        if (next == 0) {
+            rowState.animateScrollToItem(0)
+            delay(60)
         }
-        // Readability: dark on the left and bottom, picture shows on the right.
+        runCatching { requesters[next].requestFocus() }
+    }
+
+    Column(modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        PivotScroll(side) {
+            LazyRow(
+                state = rowState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRestorer(),
+                contentPadding = PaddingValues(horizontal = side, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(HERO_GAP),
+            ) {
+                itemsIndexed(slides, key = { _, s -> s.key }) { i, s ->
+                    HeroCard(
+                        slide = s,
+                        width = cardW,
+                        height = cardH,
+                        reduceMotion = reduceMotion,
+                        onClick = { onOpen(s) },
+                        onLongClick = { onLongClick(s) },
+                        onFocused = {
+                            focusedIndex = i
+                            onFocusSlide(s)
+                        },
+                        onBlur = { if (focusedIndex == i) focusedIndex = -1 },
+                        modifier = Modifier
+                            .focusRequester(requesters[i])
+                            .focusMemory("hero:${s.key}", memory),
+                    )
+                }
+            }
+        }
+        // Where you are in the carousel.
+        Row(
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val current = if (focusedIndex >= 0) focusedIndex else rowState.firstVisibleItemIndex
+            slides.indices.forEach { i ->
+                val active = i == current
+                val w by animateDpAsState(if (active) 22.dp else 6.dp, label = "dot")
+                Box(
+                    Modifier
+                        .size(width = w, height = 6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (active) Color.White else Color.White.copy(alpha = 0.3f))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(
+    slide: Slide,
+    width: Dp,
+    height: Dp,
+    reduceMotion: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onFocused: () -> Unit,
+    onBlur: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val dim by animateFloatAsState(if (focused) 0f else 0.5f, tween(if (reduceMotion) 0 else 300), label = "dim")
+    val shape = RoundedCornerShape(22.dp)
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier
+            .size(width, height)
+            .onFocusChanged {
+                val f = it.isFocused
+                if (f != focused) {
+                    focused = f
+                    if (f) onFocused() else onBlur()
+                }
+            },
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(border = BorderStroke(1.dp, Glass.Edge), shape = shape),
+            focusedBorder = Border(border = BorderStroke(3.dp, Palette.Focus), shape = shape),
+        ),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = FocusGlow),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.Surface,
+            focusedContainerColor = Palette.Surface,
+        ),
+    ) {
+        SlideArt(slide, reduceMotion = reduceMotion || !focused)
+        // Readability: dark at the bottom left, the picture shows elsewhere.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        0f to Color.Black.copy(alpha = 0.86f),
-                        0.38f to Color.Black.copy(alpha = 0.62f),
-                        0.62f to Color.Black.copy(alpha = 0.18f),
-                        0.8f to Color.Transparent,
+                        0f to Color.Black.copy(alpha = 0.72f),
+                        0.45f to Color.Black.copy(alpha = 0.25f),
+                        0.7f to Color.Transparent,
                     )
                 )
         )
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)))
+                .background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)))
         )
-        if (slide == null) return@Box
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .fillMaxWidth(0.72f)
-                .padding(start = 24.dp, bottom = 20.dp)
+                .fillMaxWidth(0.68f)
+                .padding(start = 26.dp, bottom = 22.dp)
         ) {
-            if (slide.event != null) {
-                LiveChip(slide.eyebrow)
-            } else {
-                Text(slide.eyebrow, style = Type.Label.copy(fontWeight = FontWeight.SemiBold), color = Palette.Accent)
-            }
-            Spacer(Modifier.height(8.dp))
+            Text(slide.eyebrow, style = Type.Label.copy(fontWeight = FontWeight.SemiBold), color = Palette.Accent)
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = slide.title,
-                style = Type.Display.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                style = Type.Display.copy(fontSize = 28.sp, lineHeight = 32.sp),
                 color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!slide.meta.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
-                Text(slide.meta, style = Type.Label, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(slide.meta, style = Type.Label, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (!slide.description.isNullOrBlank()) {
+            if (focused && !slide.description.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     slide.description,
                     style = Type.Caption,
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = Color.White.copy(alpha = 0.68f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Row(
-                Modifier
-                    .focusRestorer()
-                    .focusGroup(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.tv.material3.Surface(
-                    onClick = onOpen,
-                    onLongClick = onLongClick,
-                    modifier = Modifier
-                        .height(38.dp)
-                        .focusMemory("featured", memory),
-                    shape = ClickableSurfaceDefaults.shape(shape = PillShape),
-                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
-                    colors = ClickableSurfaceDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.16f),
-                        contentColor = Color.White,
-                        focusedContainerColor = Palette.Focus,
-                        focusedContentColor = Color.Black,
-                    ),
-                ) {
-                    Text(
-                        text = when (slide.kind) {
-                            Kind.LIVE -> "▶   Ver en directo"
-                            Kind.SERIES -> "▶   Ver serie"
-                            else -> "▶   Ver película"
-                        },
-                        style = Type.Section,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = 22.dp),
-                    )
-                }
-                if (count > 1 && !pinned) {
-                    Spacer(Modifier.width(18.dp))
-                    RoundButton("‹", onClick = { onMove(-1) })
-                    Spacer(Modifier.width(8.dp))
-                    RoundButton("›", onClick = { onMove(1) })
-                }
-            }
-        }
-        if (count > 1 && !pinned) {
-            Row(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(count) { i ->
-                    val active = i == index
-                    val w by animateDpAsState(if (active) 20.dp else 6.dp, label = "dot")
-                    Box(
-                        Modifier
-                            .size(width = w, height = 6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(if (active) Color.White else Color.White.copy(alpha = 0.35f))
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoundButton(text: String, onClick: () -> Unit, size: Dp = 38.dp) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.size(size),
-        shape = ClickableSurfaceDefaults.shape(shape = CircleShape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.16f),
-            contentColor = Color.White,
-            focusedContainerColor = Palette.Focus,
-            focusedContentColor = Color.Black,
-        ),
-    ) {
-        Text(text, style = Type.Title, modifier = Modifier.align(Alignment.Center).padding(bottom = 3.dp))
-    }
-}
-
-/** Artwork of a slide: live preview for broadcasts, slow zoom for wide images. */
-@Composable
-private fun SlideArt(s: Slide, reduceMotion: Boolean, previewOn: Boolean) {
-    val repo = LocalRepository.current
-    val transition = rememberInfiniteTransition(label = "kb")
-    val zoom by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (reduceMotion) 1f else 1.07f,
-        animationSpec = infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "zoom",
-    )
-    Box(Modifier.fillMaxSize()) {
-        val ev = s.event
-        when {
-            ev != null -> {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Brush.linearGradient(listOf(Palette.Surface, themeTint(ev.label))))
+            if (focused) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (slide.kind == Kind.SERIES) "OK  Ver serie" else "OK  Ver película",
+                    style = Type.Caption,
+                    color = Color.White.copy(alpha = 0.6f),
                 )
-                // The picture fills the whole box (cropped, never stretched).
-                CoverBox(16f / 9f, Modifier.fillMaxSize()) {
-                    LivePreview(
-                        url = repo.liveUrl(ev.channel),
-                        enabled = previewOn,
-                        channel = ev.channel,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { LivePlaceholder(ev.channel) }
-                }
             }
-            s.wide -> AsyncImage(
+        }
+        // The cards at the sides stay in the background.
+        if (dim > 0.01f) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+        }
+    }
+}
+
+@Composable
+private fun HeroSkeleton(modifier: Modifier = Modifier) {
+    val screenW = LocalConfiguration.current.screenWidthDp.dp
+    val (cardW, cardH) = heroCardSize(screenW)
+    Box(modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Skeleton(Modifier.size(cardW, cardH), RoundedCornerShape(22.dp))
+    }
+}
+
+/** Artwork of a slide: slow zoom for wide images, poster over its own blur otherwise. */
+@Composable
+private fun SlideArt(s: Slide, reduceMotion: Boolean) {
+    val zoom = if (reduceMotion) 1f else {
+        val transition = rememberInfiniteTransition(label = "kb")
+        val z by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse),
+            label = "zoom",
+        )
+        z
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (s.wide) {
+            AsyncImage(
                 model = s.image,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
@@ -677,94 +562,65 @@ private fun SlideArt(s: Slide, reduceMotion: Boolean, previewOn: Boolean) {
                         scaleY = zoom
                     },
             )
-            else -> {
-                AsyncImage(
-                    model = s.image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = 0.55f }
-                        .blur(30.dp),
-                )
-                AsyncImage(
-                    model = s.poster ?: s.image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 26.dp, top = 22.dp, bottom = 22.dp)
-                        .fillMaxHeight()
-                        .aspectRatio(2f / 3f)
-                        .clip(RoundedCornerShape(12.dp)),
-                )
-            }
-        }
-    }
-}
-
-/** Under the preview while it loads: last capture of the channel, else its logo. */
-@Composable
-private fun LivePlaceholder(channel: ChannelEntity) {
-    val capture = rememberCapture(channel)
-    Box(Modifier.fillMaxSize()) {
-        if (capture != null) {
-            CaptureImage(capture, Modifier.fillMaxSize())
         } else {
-            ChannelLogo(
-                url = channel.logo,
-                name = "",
-                showNameFallback = false,
+            AsyncImage(
+                model = s.image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(start = 180.dp)
-                    .size(width = 160.dp, height = 90.dp)
-                    .clip(RoundedCornerShape(14.dp)),
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 0.6f }
+                    .blur(30.dp),
+            )
+            AsyncImage(
+                model = s.poster ?: s.image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 30.dp, top = 22.dp, bottom = 22.dp)
+                    .fillMaxHeight()
+                    .aspectRatio(2f / 3f)
+                    .clip(RoundedCornerShape(12.dp)),
             )
         }
     }
 }
 
-// ---------------------------------------------------------------------------- live now panel
+// ---------------------------------------------------------------------------- mis canales
 
+/**
+ * Mis canales as a row of places: the chosen channels first, then empty places
+ * with a plus (always at least one). OK on a plus opens the channel picker;
+ * holding OK on a channel takes it out.
+ */
 @Composable
-private fun LiveNowPanel(
-    events: List<LiveEvent>,
-    onFocusEvent: (LiveEvent) -> Unit,
-    onPanelFocus: (Boolean) -> Unit,
-    onPlay: (LiveEvent) -> Unit,
+fun MyChannelsShelf(
+    channels: List<ChannelEntity>,
     memory: MutableState<String?>,
     modifier: Modifier = Modifier,
+    cardWidth: Dp = 188.dp,
+    title: String = "Mis canales",
 ) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Palette.Surface)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)), RoundedCornerShape(20.dp))
-            .padding(horizontal = 8.dp, vertical = 12.dp)
-            .onFocusChanged { onPanelFocus(it.hasFocus) }
-            .focusRestorer()
-            .focusGroup()
-    ) {
-        Row(Modifier.padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.nansu.tvnansu.ui.components.LiveDot()
-            Spacer(Modifier.width(8.dp))
-            Text("En directo ahora", style = Type.Section, color = Palette.Text)
-        }
-        if (events.isEmpty()) {
-            Text(
-                "Cuando la guía tenga partidos, eventos o informativos en emisión aparecerán aquí.",
-                style = Type.Caption,
-                color = Palette.TextFaint,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+    val actions = rememberActions()
+    val empty = maxOf(1, MY_CHANNEL_SLOTS - channels.size)
+    Shelf(title, live = channels.isNotEmpty(), modifier = modifier) {
+        items(channels, key = { "f:" + it.remoteId }) { c ->
+            ChannelCard(
+                c = c,
+                width = cardWidth,
+                onClick = { actions.playChannels(channels, channels.indexOf(c)) },
+                onLongClick = { actions.toggleFavorite(Kind.LIVE, c.remoteId, c.name, c.logo) },
+                modifier = Modifier.focusMemory("favch:${c.remoteId}", memory),
             )
         }
-        events.forEach { ev ->
-            LiveNowRow(
-                event = ev,
-                onClick = { onPlay(ev) },
-                onFocused = { onFocusEvent(ev) },
-                modifier = Modifier.focusMemory("now:${ev.channel.remoteId}", memory),
+        items(empty, key = { "slot:$it" }) { i ->
+            AddChannelsCard(
+                empty = channels.isEmpty() && i == 0,
+                first = i == 0,
+                onClick = { actions.pickMyChannels() },
+                width = cardWidth,
+                modifier = Modifier.focusMemory("favch:slot$i", memory),
             )
         }
     }
@@ -795,33 +651,25 @@ fun ChannelCard(
     )
 }
 
-/** Card with a plus at the end of Mis canales: opens the guide to choose channels. */
+/** An empty place in Mis canales: a glass card with a plus that opens the channel picker. */
 @Composable
-fun AddChannelsCard(empty: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 188.dp) {
+fun AddChannelsCard(
+    empty: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 188.dp,
+    first: Boolean = true,
+) {
     MediaCard(
-        title = if (empty) "Elige tus canales" else "Añadir canales",
+        title = when {
+            empty -> "Elige tus canales"
+            first -> "Añadir canal"
+            else -> ""
+        },
         image = null,
         width = width,
         aspectRatio = 16f / 9f,
-        art = {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Palette.Surface)
-                    .border(BorderStroke(1.5.dp, Palette.Surface3), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Palette.Surface3),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("+", style = Type.Title, color = Palette.Text)
-                }
-            }
-        },
+        art = { EmptySlotArt(label = null) },
         onClick = onClick,
         modifier = modifier,
     )
