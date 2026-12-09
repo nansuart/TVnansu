@@ -124,12 +124,29 @@ class Repository(
 
     suspend fun addXtream(name: String, server: String, user: String, pass: String): Long =
         withContext(Dispatchers.IO) {
-            val api = XtreamApi(http, server, user.trim(), pass.trim())
+            var api = XtreamApi(http, server, user.trim(), pass.trim())
             if (api.base.isBlank()) throw IOException("Escribe la URL del servidor")
             val auth = try {
                 api.authenticate()
             } catch (e: Exception) {
-                throw IOException("No se pudo conectar con el servidor (${e.message})")
+                // Many providers' https certificates aren't accepted by TVs (self-signed,
+                // incomplete chain, or a root the TV doesn't have). The same panel almost
+                // always answers on plain http too, so try that before giving up.
+                val plain = if (isCertificateError(e) && api.base.startsWith("https://", ignoreCase = true)) {
+                    XtreamApi(http, "http://" + api.base.substring(8), user.trim(), pass.trim())
+                } else null
+                val retried = plain?.let { runCatching { it.authenticate() }.getOrNull() }
+                if (retried != null) {
+                    api = plain
+                    retried
+                } else if (isCertificateError(e)) {
+                    throw IOException(
+                        "El certificado https de este servidor no es válido para esta tele. " +
+                            "Prueba a escribir la dirección con http:// o pide al proveedor la dirección http."
+                    )
+                } else {
+                    throw IOException("No se pudo conectar con el servidor (${e.message})")
+                }
             }
             val info = auth.map("user_info")
                 ?: throw IOException("El servidor no respondió como Xtream Codes")
@@ -1171,4 +1188,20 @@ class Repository(
             return if (t.isBlank() || t.equals(seriesName, true)) "Episodio $number" else t
         }
     }
+}
+
+/** True when [e] (or what caused it) is an https certificate the device doesn't trust. */
+internal fun isCertificateError(e: Throwable): Boolean {
+    var t: Throwable? = e
+    var depth = 0
+    while (t != null && depth < 8) {
+        if (t is javax.net.ssl.SSLHandshakeException || t is java.security.cert.CertificateException ||
+            t is java.security.cert.CertPathValidatorException || t is javax.net.ssl.SSLPeerUnverifiedException
+        ) return true
+        val m = t.message ?: ""
+        if ("Trust anchor" in m || "certification path" in m || "CertPathValidator" in m) return true
+        t = t.cause
+        depth++
+    }
+    return false
 }
