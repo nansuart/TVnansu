@@ -144,6 +144,11 @@ class Repository(
                         "El certificado https de este servidor no es válido para esta tele. " +
                             "Prueba a escribir la dirección con http:// o pide al proveedor la dirección http."
                     )
+                } else if (e.message?.contains("401") == true || e.message?.contains("403") == true) {
+                    throw IOException(
+                        "El servidor rechazó el acceso: revisa el usuario y la contraseña (distinguen mayúsculas). " +
+                            "Si funcionan en otra app, el proveedor puede estar limitando qué apps se conectan."
+                    )
                 } else {
                     throw IOException("No se pudo conectar con el servidor (${e.message})")
                 }
