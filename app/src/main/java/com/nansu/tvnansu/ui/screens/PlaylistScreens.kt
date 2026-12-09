@@ -281,6 +281,7 @@ fun SettingsScreen() {
     val activeId by repo.activeId.collectAsState()
     val sync by repo.syncState.collectAsState()
     var liveFormat by remember { mutableStateOf(repo.prefs.liveFormat) }
+    var liveBuffer by remember { mutableStateOf(repo.prefs.liveBuffer) }
     var reduceMotion by remember { mutableStateOf(repo.prefs.reduceMotion) }
     var refreshHours by remember { mutableIntStateOf(repo.prefs.autoRefreshHours) }
     var subtitleSize by remember { mutableIntStateOf(repo.prefs.subtitleSize) }
@@ -374,6 +375,21 @@ fun SettingsScreen() {
                 onSelect = {
                     liveFormat = if (it == 1) "m3u8" else "ts"
                     repo.prefs.liveFormat = liveFormat
+                },
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        SettingRow(
+            title = "Búfer de TV en vivo",
+            description = "Si los canales se cortan, prueba Medio y luego Grande: el canal tarda unos segundos más en empezar, a cambio de aguantar las bajadas de la conexión. Se aplica al volver a abrir un canal.",
+        ) {
+            Segmented(
+                options = listOf("Normal", "Medio", "Grande"),
+                selected = liveBuffer,
+                onSelect = {
+                    liveBuffer = it
+                    repo.prefs.liveBuffer = it
                 },
             )
         }

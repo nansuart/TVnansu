@@ -23,6 +23,11 @@ class Prefs(context: Context) {
         get() = sp.getString("live_format", "ts") ?: "ts"
         set(v) = sp.edit().putString("live_format", v).apply()
 
+    /** Live TV buffer: 0 normal, 1 medium, 2 large (starts later, survives longer drops). */
+    var liveBuffer: Int
+        get() = sp.getInt("live_buffer", 0).coerceIn(0, 2)
+        set(v) = sp.edit().putInt("live_buffer", v.coerceIn(0, 2)).apply()
+
     var reduceMotion: Boolean
         get() = sp.getBoolean(pk("reduce_motion"), sp.getBoolean("reduce_motion", false))
         set(v) = sp.edit().putBoolean(pk("reduce_motion"), v).apply()

@@ -103,13 +103,17 @@ class PlayerController(
         val renderers = DefaultRenderersFactory(context)
             .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        // Ajustes → Reproducción → Búfer de TV en vivo. A bigger buffer waits a few
+        // seconds more before starting (and after a cut), so short network drops
+        // are absorbed instead of freezing the picture.
+        val (minBuf, maxBuf, startBuf, rebufBuf) = when (if (item.kind == Kind.LIVE) repo.prefs.liveBuffer else 0) {
+            2 -> listOf(50_000, 120_000, 10_000, 15_000)
+            1 -> listOf(30_000, 60_000, 5_000, 8_000)
+            else -> listOf(15_000, 50_000, 1_500, 3_000)
+        }
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                /* minBufferMs = */ 15_000,
-                /* maxBufferMs = */ 50_000,
-                /* bufferForPlaybackMs = */ 1_500,
-                /* bufferForPlaybackAfterRebufferMs = */ 3_000,
-            )
+            .setBufferDurationsMs(minBuf, maxBuf, startBuf, rebufBuf)
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
         player = ExoPlayer.Builder(context, renderers)
@@ -173,6 +177,16 @@ class PlayerController(
     private fun mediaItem(url: String): MediaItem {
         val b = MediaItem.Builder().setUri(url)
         if (forceHls || url.contains(".m3u8", ignoreCase = true)) b.setMimeType(MimeTypes.APPLICATION_M3U8)
+        // HLS live: stay further behind the live edge with a bigger buffer, so there
+        // are segments in hand when the connection dips.
+        val behindLiveMs = when (if (isLive) repo.prefs.liveBuffer else 0) {
+            2 -> 30_000L
+            1 -> 18_000L
+            else -> C.TIME_UNSET
+        }
+        if (behindLiveMs != C.TIME_UNSET) {
+            b.setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(behindLiveMs).build())
+        }
         return b.build()
     }
 
